@@ -32,9 +32,11 @@ const LucideIcon = component$<{
     "stroke-width": props.width ?? LUCIDE_DEFAULT_ATTRIBUTES["stroke-width"],
   } as const;
 
+  // Hidden from screen readers: an icon is drawn in a button or a link that
+  // names what it does, or sits beside text saying the same.
   if (props.outline === undefined) {
     return (
-      <svg {...svgProps} class={props.class}>
+      <svg {...svgProps} class={props.class} aria-hidden="true">
         {props.icon.map(([Tag, props], i) => (
           <Tag key={i} {...props}/>
         ))}
@@ -43,7 +45,7 @@ const LucideIcon = component$<{
   }
 
   return (
-    <div class={["lucide-icon", props.class]}>
+    <div class={["lucide-icon", props.class]} aria-hidden="true">
       {props.outline ? (
         <div class="other">
           <svg
