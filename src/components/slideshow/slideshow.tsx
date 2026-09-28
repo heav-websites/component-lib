@@ -99,11 +99,18 @@ export const SlidePage = component$<{
   index: number;
   image?: boolean;
   id?: string;
+  /**
+   * What screen readers call the slide, e.g. "3 / 12": they don't see where
+   * it sits in the slideshow otherwise.
+   */
+  label?: string;
 }>((props) => {
   return (
     <div
       data-slide-index={props.index}
       id={props.id}
+      role={props.label ? "group" : undefined}
+      aria-label={props.label}
       class={[
         "slideshow-page", `slideshow-page-${props.index}`,
         { "slideshow-image-page": props.image ?? false },
@@ -142,6 +149,12 @@ export default component$<{
    * Defaults to false
    */
   infinite?: boolean,
+  /** What screen readers call the slideshow, e.g. "Artworks". */
+  label?: string,
+  /** The previous arrow's label, read by screen readers. Defaults to French. */
+  prev_label?: string,
+  /** The next arrow's label, read by screen readers. Defaults to French. */
+  next_label?: string,
 }>((props) => {
   useStyles$(styles);
 
@@ -174,8 +187,17 @@ export default component$<{
     const el = typeof document !== "undefined" ? document.getElementById(slideshowContainerId) : null;
     if (el == null) return;
 
-    const controller = new AbortController();
     current_movement.value?.abort();
+    current_movement.value = null;
+
+    // Straight there for those who asked their system for less motion; the
+    // scroll then lands on the target, so there is no movement to wait for.
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.scrollTo({ behavior: "instant", left: leftScrollAtIndex(el, target) });
+      return;
+    }
+
+    const controller = new AbortController();
     current_movement.value = controller;
     el.scrollTo({
       behavior: "smooth",
@@ -187,8 +209,13 @@ export default component$<{
     }, { once: true, signal: controller.signal })
   });
 
+  // The arrow keys move between slides, unless they are meant for something
+  // else: with a modifier (Alt+Left is the browser's Back) or in a field. The
+  // same test in both handlers, as sync$ can't share code.
   useOnWindow("keydown", sync$((e: Event) => {
-    if (!(e instanceof KeyboardEvent))
+    if (!(e instanceof KeyboardEvent) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+      return;
+    if (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.closest("input, textarea, select")))
       return;
     switch(e.key) {
     case "ArrowLeft":
@@ -199,7 +226,9 @@ export default component$<{
     }
   }));
   useOnWindow("keydown", $(e => {
-    if (!(e instanceof KeyboardEvent))
+    if (!(e instanceof KeyboardEvent) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+      return;
+    if (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.closest("input, textarea, select")))
       return;
     if (e.key === "ArrowLeft")
       change_slide(-1);
@@ -227,14 +256,18 @@ export default component$<{
   }, { strategy: "document-ready" });
 
   return (
-    <div class={{
-      slideshow: true,
-      "force-round-cursor": is_mouse_idle.value,
-      "full-width-slides": props.full_width_slides ?? true,
-    }}>
+    <div
+      class={{
+        slideshow: true,
+        "force-round-cursor": is_mouse_idle.value,
+        "full-width-slides": props.full_width_slides ?? true,
+      }}
+      role={props.label ? "region" : undefined}
+      aria-label={props.label}
+    >
       <div class={[`arrow`, `left-arrow`, { hide: is_mouse_idle.value }]}>
         <button
-          aria-label="Slide precedante"
+          aria-label={props.prev_label ?? "Diapositive précédente"}
           onClick$={() => change_slide(-1)}
           disabled={!(props.infinite ?? false) && (props.slide_count <= 1 || slide_index.value === 0)}
         >
@@ -259,7 +292,7 @@ export default component$<{
       </div>
       <div class={[`arrow`, `right-arrow`, { hide: is_mouse_idle.value }]}>
         <button
-          aria-label="Slide suivante"
+          aria-label={props.next_label ?? "Diapositive suivante"}
           onClick$={() => change_slide(1)}
           disabled={!(props.infinite ?? false) && (props.slide_count <= 1 || slide_index.value + 1 === props.slide_count)}
         >
