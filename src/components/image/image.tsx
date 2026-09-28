@@ -16,6 +16,14 @@ import LucideIcon from "../../components/lucide-icon/lucide_icon";
 
 const DEFAULT_WIDTH = 1000;
 const DEFAULT_QUALITY = 80;
+/**
+ * The widths offered in srcset, plus the image's own (capped). A handful is
+ * plenty for the browser to pick a close fit; each extra one lengthens every
+ * <img> and its serialised state (a step every 100px made up half the HTML of
+ * an image-heavy page) and splits the CDN's cache further.
+ */
+const SRCSET_WIDTHS = [320, 640, 960, 1280, 1600, 1920, 2560, 3200, 3840];
+const MAX_SRCSET_WIDTH = 4000;
 
 type URL_ARGS = {
   img: strapi.Object<strapi.Image>,
@@ -61,16 +69,11 @@ export default component$<{
   }));
   const src_set = useComputed$(() => {
     const args = url_args.value;
+    const largest = Math.min(MAX_SRCSET_WIDTH, props.img.width);
 
-    let t = "";
-    for (
-      let w = 100;
-      w <= Math.min(4000, props.img.width);
-      w += 100
-    ) {
-      t += `${url({ ...args, w })} ${w}w,`;
-    }
-    return t;
+    return [...SRCSET_WIDTHS.filter((w) => w < largest), largest]
+      .map((w) => `${url({ ...args, w })} ${w}w`)
+      .join(",");
   });
   const src = useComputed$(() => url(url_args.value));
 
