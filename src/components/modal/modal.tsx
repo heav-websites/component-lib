@@ -122,9 +122,10 @@ export default component$<{
     }
   });
 
-  // Opened, the focus goes into the modal, on its close button (the one
-  // control it is sure to have); closed, back to where it was, often the
-  // button that opened it, rather than lost with the modal.
+  // Opened, the focus goes into the modal: for the keyboard on its close button
+  // (the one control it is sure to have), else on the modal itself, as browsers
+  // can show the button's focus ring even after a tap; closed, back to where it
+  // was, often the button that opened it, rather than lost with the modal.
   const return_focus = useSignal<NoSerialize<HTMLElement>>();
   useVisibleTask$(({ track }) => {
     const opened = track(() => props.value);
@@ -134,7 +135,8 @@ export default component$<{
         return;
       if (document.activeElement instanceof HTMLElement)
         return_focus.value = noSerialize(document.activeElement);
-      el.querySelector<HTMLElement>(".close-button")?.focus();
+      const by_keyboard = document.activeElement?.matches(":focus-visible");
+      (by_keyboard ? el.querySelector<HTMLElement>(".close-button") : el)?.focus();
     }
     else if (return_focus.value) {
       return_focus.value.focus();
