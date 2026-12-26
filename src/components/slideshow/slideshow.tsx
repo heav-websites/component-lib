@@ -156,6 +156,10 @@ export default component$<{
   const current_movement = useSignal<null | AbortController>(null);
   const slide_index = useSignal(untrack(() => props.slide_index) ?? 0);
 
+  // Scroll events are ignored until we have scrolled to slide_index: when the slideshow
+  // appears, the browser snaps to the first slide by itself, which would reset slide_index
+  const is_positioned = useSignal(false);
+
   const set_slide = $((new_idx: number) => {
     if (slide_index.value === new_idx)
       return;
@@ -220,10 +224,15 @@ export default component$<{
     const el = typeof document !== "undefined" ? document.getElementById(slideshowContainerId) : null;
     if (el == null) return;
 
-    el.scrollTo({
-      behavior: "instant",
-      left: leftScrollAtIndex(el, slide_index.value),
-    });
+    // Already scrolled past the first slide while the scripts were loading: stay there
+    if (el.firstElementChild && el.scrollLeft > getOffsetLeftWithinParent(el.firstElementChild, el) + 1)
+      set_slide(Math.round(indexAtLeftScroll(el, el.scrollLeft)));
+    else
+      el.scrollTo({
+        behavior: "instant",
+        left: leftScrollAtIndex(el, slide_index.value),
+      });
+    is_positioned.value = true;
   }, { strategy: "document-ready" });
 
   return (
@@ -251,7 +260,7 @@ export default component$<{
         onScroll$={(_event, el) => {
           // If we are currently moving to a slide then the slide index
           // shouldn't be updated as we are scrolling
-          if (!current_movement.value)
+          if (is_positioned.value && !current_movement.value)
             set_slide(Math.round(indexAtLeftScroll(el, el.scrollLeft)));
         }}
       >
