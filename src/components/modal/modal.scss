@@ -67,4 +67,12 @@
       opacity: 0;
     }
   }
+
+  /* In sight while it has the keyboard's focus, idle mouse or not; and its
+     ring inside it, as it sits in the corner of the screen. */
+  &:focus-visible {
+    opacity: 1;
+    transform: translateX(0);
+    outline-offset: -4px;
+  }
 }

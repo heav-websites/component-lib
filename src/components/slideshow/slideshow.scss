@@ -140,4 +140,18 @@
       }
     }
   }
+
+  /* An arrow with the keyboard's focus stays in sight, idle mouse or not. */
+  > .arrow:focus-within {
+    opacity: 1;
+  }
+  > .arrow:focus-within > button > *:not([hidden]) {
+    transform: translateX(0);
+  }
+
+  /* Inside the button, which the arrow's overflow: hidden would otherwise
+     cut the ring around. */
+  > .arrow button:focus-visible {
+    outline-offset: -4px;
+  }
 }
