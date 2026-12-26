@@ -76,7 +76,7 @@
   &.loaded, &.error {
     .loading-icon {
       opacity: 0;
-      animation-state: paused;
+      animation-play-state: paused;
     }
   }
 
