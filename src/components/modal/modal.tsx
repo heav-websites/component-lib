@@ -1,7 +1,11 @@
 import {
   $,
+  type NoSerialize,
+  noSerialize,
   type Signal,
   component$,
+  sync$,
+  useOn,
   useOnWindow,
   useSignal,
   useStylesScoped$,
@@ -24,9 +28,17 @@ const InnerModal = (props: {
   onClose$?: () => unknown;
   idleMouse: boolean;
   opaque: boolean;
+  label?: string;
+  closeLabel: string;
 }) => (
+  // Focusable itself (tabIndex -1), so a click on its content keeps the focus
+  // inside rather than dropping it on the page behind.
   <div
     ref={props.ref}
+    role="dialog"
+    aria-modal="true"
+    aria-label={props.label}
+    tabIndex={-1}
     class={{
       modal: true,
       opened: props.opened,
@@ -42,6 +54,7 @@ const InnerModal = (props: {
     </div>
     <button
       class={`close-button ${props.idleMouse ? "hidden" : ""}`}
+      aria-label={props.closeLabel}
       onClick$={props.onClose$}
     >
       <LucideIcon icon={X} size={1.3} width={1} outline={{ size: 2, color: "white" }} />
@@ -55,6 +68,10 @@ export default component$<{
   onClose$?: QRL<() => unknown>;
   opaque?: boolean;
   fullscreen?: boolean,
+  /** What screen readers call the modal, e.g. "Photos of the exhibition". */
+  label?: string,
+  /** The close button's label, read by screen readers. Defaults to French. */
+  close_label?: string,
 }>((props) => {
   useStylesScoped$(styles);
 
@@ -105,6 +122,50 @@ export default component$<{
     }
   });
 
+  // Opened, the focus goes into the modal: for the keyboard on its close button
+  // (the one control it is sure to have), else on the modal itself, as browsers
+  // can show the button's focus ring even after a tap; closed, back to where it
+  // was, often the button that opened it, rather than lost with the modal.
+  const return_focus = useSignal<NoSerialize<HTMLElement>>();
+  useVisibleTask$(({ track }) => {
+    const opened = track(() => props.value);
+    const el = track(ref);
+    if (opened) {
+      if (!el || el.contains(document.activeElement))
+        return;
+      if (document.activeElement instanceof HTMLElement)
+        return_focus.value = noSerialize(document.activeElement);
+      const by_keyboard = document.activeElement?.matches(":focus-visible");
+      (by_keyboard ? el.querySelector<HTMLElement>(".close-button") : el)?.focus();
+    }
+    else if (return_focus.value) {
+      return_focus.value.focus();
+      return_focus.value = undefined;
+    }
+  });
+
+  // Tab and Shift+Tab go round the modal's controls, never out to the page
+  // behind it. Synchronous, to cancel the browser's own move in time.
+  // A hook, as an onKeyDown$ on the element would make Qwik drop the keyup below.
+  useOn("keydown", sync$((e: KeyboardEvent, modal: HTMLElement) => {
+    if (e.key !== "Tab")
+      return;
+    const focusables = Array.from(modal.querySelectorAll<HTMLElement>(
+      "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])"
+    )).filter((el) => el.getClientRects().length > 0);
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (!first) {
+      e.preventDefault();
+    } else if (e.shiftKey && (document.activeElement === first || document.activeElement === modal)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }));
+
   useOnWindow(
     "keyup",
     $((e: KeyboardEvent) => {
@@ -123,6 +184,8 @@ export default component$<{
         onClose$={props.onClose$}
         idleMouse={is_mouse_idle.value}
         opaque={props.opaque ?? false}
+        label={props.label}
+        closeLabel={props.close_label ?? "Fermer"}
       />
     );
   else return <> </>;
