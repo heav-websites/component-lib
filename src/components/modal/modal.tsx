@@ -5,6 +5,7 @@ import {
   type Signal,
   component$,
   sync$,
+  useOn,
   useOnWindow,
   useSignal,
   useStylesScoped$,
@@ -43,26 +44,6 @@ const InnerModal = (props: {
       opened: props.opened,
       closed: !props.opened,
     }}
-    // Tab and Shift+Tab go round the modal's controls, never out to the page
-    // behind it. Synchronous, to cancel the browser's own move in time.
-    onKeyDown$={sync$((e: KeyboardEvent, modal: HTMLElement) => {
-      if (e.key !== "Tab")
-        return;
-      const focusables = Array.from(modal.querySelectorAll<HTMLElement>(
-        "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])"
-      )).filter((el) => el.getClientRects().length > 0);
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (!first) {
-        e.preventDefault();
-      } else if (e.shiftKey && (document.activeElement === first || document.activeElement === modal)) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    })}
   >
     <div class={["overlay", { opaque: props.opaque }]} />
     <div class="content">
@@ -160,6 +141,28 @@ export default component$<{
       return_focus.value = undefined;
     }
   });
+
+  // Tab and Shift+Tab go round the modal's controls, never out to the page
+  // behind it. Synchronous, to cancel the browser's own move in time.
+  // A hook, as an onKeyDown$ on the element would make Qwik drop the keyup below.
+  useOn("keydown", sync$((e: KeyboardEvent, modal: HTMLElement) => {
+    if (e.key !== "Tab")
+      return;
+    const focusables = Array.from(modal.querySelectorAll<HTMLElement>(
+      "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])"
+    )).filter((el) => el.getClientRects().length > 0);
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (!first) {
+      e.preventDefault();
+    } else if (e.shiftKey && (document.activeElement === first || document.activeElement === modal)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }));
 
   useOnWindow(
     "keyup",
